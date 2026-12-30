@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "applications": [
+    {
+      "application": "payment_service",
+      "expected": "payment_service/expected.json",
+      "scenarios": 11,
+      "expected_findings": 5,
+      "split": "development"
+    },
+    {
+      "application": "notification_service",
+      "expected": "notification_service/expected.json",
+      "scenarios": 11,
+      "expected_findings": 4,
+      "split": "development"
+    },
+    {
+      "application": "inventory_service",
+      "expected": "inventory_service/expected.json",
+      "scenarios": 12,
+      "expected_findings": 6,
+      "split": "development"
+    },
+    {
+      "application": "order_processing",
+      "expected": "order_processing/expected.json",
+      "scenarios": 5,
+      "expected_findings": 6,
+      "split": "development"
+    },
+    {
+      "application": "edge_cases",
+      "expected": "edge_cases/expected.json",
+      "scenarios": 16,
+      "expected_findings": 0,
+      "split": "development"
+    },
+    {
+      "application": "held_out",
+      "expected": "held_out/expected.json",
+      "split": "held_out",
+      "scenarios": 7,
+      "expected_findings": 3
+    }
+  ],
+  "total_scenarios": 62,
+  "total_expected_findings": 24,
+  "by_rule": {
+    "RET001": {
+      "scenarios": 23,
+      "expected_findings": 8
+    },
+    "RET002": {
+      "scenarios": 22,
+      "expected_findings": 8
+    },
+    "RET003": {
+      "scenarios": 23,
+      "expected_findings": 8
+    }
+  },
+  "by_category": {
+    "ambiguous": 13,
+    "combined": 1,
+    "negative": 20,
+    "positive": 22,
+    "unsupported": 6
+  },
+  "by_difficulty": {
+    "easy": 16,
+    "hard": 26,
+    "medium": 20
+  },
+  "by_scope": {
+    "partial": 16,
+    "supported": 40,
+    "unsupported": 6
+  },
+  "by_ground_truth": {
+    "indeterminate": 15,
+    "no_violation": 21,
+    "violation": 26
+  },
+  "by_expected_action": {
+    "error": 21,
+    "no_finding": 23,
+    "unknown": 18
+  },
+  "requires_human_review": 18,
+  "by_split": {
+    "development": {
+      "scenarios": 55,
+      "expected_findings": 21
+    },
+    "held_out": {
+      "scenarios": 7,
+      "expected_findings": 3
+    }
+  }
+}

@@ -1,0 +1,500 @@
+{
+  "schema_version": "1.0",
+  "application": "held_out",
+  "description": "Parcel postage and tracking service reserved for evaluation.",
+  "scenarios": [
+    {
+      "id": "HLD_001",
+      "title": "Outbound postage",
+      "description": "Purchase postage for a packed parcel.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "labels.py",
+        "function": "buy_label",
+        "line": 14
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "file": "labels.py",
+          "function": "buy_label",
+          "line": 18,
+          "rule_id": "RET001",
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The aliased UUID generator supplies a new purchase key for each POST.",
+          "suggested_fix": "Allocate purchase before calling buy_label and pass it in."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "labels.buy_label"
+      ],
+      "locations": [
+        {
+          "file": "labels.py",
+          "function": "buy_label",
+          "line": 14
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "labels.py",
+          "function": "buy_label",
+          "line": 13,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "new_id()",
+        "purchase",
+        "headers.Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution",
+        "argument_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "The aliased UUID generator supplies a new purchase key for each POST.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "HLD_002",
+      "title": "Return postage",
+      "description": "Purchase return postage for an existing return authorization.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "labels.py",
+        "function": "buy_return_label",
+        "line": 22
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "labels.buy_return_label"
+      ],
+      "locations": [
+        {
+          "file": "labels.py",
+          "function": "buy_return_label",
+          "line": 22
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "labels.py",
+          "function": "buy_return_label",
+          "line": 21,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "purchase",
+        "headers.Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution",
+        "argument_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "Only X-Trace changes. The purchase argument remains the idempotency key.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "HLD_003",
+      "title": "Cancellation credit",
+      "description": "Request a credit for an unused label using the account reference provider.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "labels.py",
+        "function": "claim_credit",
+        "line": 31
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Check whether the account provider reuses a stored reference."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "labels.claim_credit"
+      ],
+      "locations": [
+        {
+          "file": "labels.py",
+          "function": "claim_credit",
+          "line": 31
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "labels.py",
+          "function": "claim_credit",
+          "line": 30,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "reference()",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution",
+        "argument_resolution",
+        "local_data_flow",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "Reference stability depends on a callback supplied by the account.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "HLD_004",
+      "title": "Confirmation tracking",
+      "description": "Prepare a tracking line for a shipment confirmation.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "tracking.py",
+        "function": "tracking_summary",
+        "line": 14
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_summary",
+          "line": 16,
+          "rule_id": "RET002",
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "tracking.tracking_summary → tracking.last_scan propagates failures for up to 2 × 5 = 10 lookups.",
+          "suggested_fix": "Keep retries only on last_scan.",
+          "call_path": [
+            "tracking.tracking_summary",
+            "tracking.last_scan"
+          ],
+          "max_attempts": 10
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "tracking.tracking_summary",
+        "tracking.last_scan"
+      ],
+      "locations": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_summary",
+          "line": 14
+        },
+        {
+          "file": "tracking.py",
+          "function": "last_scan",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_summary",
+          "line": 13,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "tracking.py",
+          "function": "last_scan",
+          "line": 7,
+          "max_attempts": 5,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution",
+        "call_graph",
+        "exception_analysis"
+      ],
+      "reasoning": "tracking.tracking_summary → tracking.last_scan propagates failures for up to 2 × 5 = 10 lookups.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_summary",
+          "line": 16,
+          "target": "tracking.last_scan"
+        }
+      ],
+      "amplified_path_max_attempts": 10
+    },
+    {
+      "id": "HLD_005",
+      "title": "Dashboard fallback",
+      "description": "Allow the customer dashboard to display a delayed update.",
+      "category": "negative",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "tracking.py",
+        "function": "tracking_preview",
+        "line": 21
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "tracking.tracking_preview",
+        "tracking.last_scan"
+      ],
+      "locations": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_preview",
+          "line": 21
+        },
+        {
+          "file": "tracking.py",
+          "function": "last_scan",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_preview",
+          "line": 20,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "tracking.py",
+          "function": "last_scan",
+          "line": 7,
+          "max_attempts": 5,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution",
+        "call_graph",
+        "exception_analysis",
+        "control_flow_analysis"
+      ],
+      "reasoning": "The fallback converts exhausted exceptions to a successful string result.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "tracking.py",
+          "function": "tracking_preview",
+          "line": 24,
+          "target": "tracking.last_scan"
+        }
+      ],
+      "amplified_path_max_attempts": null
+    },
+    {
+      "id": "HLD_006",
+      "title": "Tender cutoff",
+      "description": "Look up the latest time to tender a parcel today.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "tracking.py",
+        "function": "depot_cutoff",
+        "line": 30
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "file": "tracking.py",
+          "function": "depot_cutoff",
+          "line": 29,
+          "rule_id": "RET003",
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Waiting and re-raising supply no stopping policy.",
+          "suggested_fix": "Set a finite retry budget for the cutoff request."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "tracking.depot_cutoff"
+      ],
+      "locations": [
+        {
+          "file": "tracking.py",
+          "function": "depot_cutoff",
+          "line": 30
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "tracking.py",
+          "function": "depot_cutoff",
+          "line": 29,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "Waiting and re-raising supply no stopping policy.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "HLD_007",
+      "title": "Intake window",
+      "description": "Look up the next intake window for a scheduled pickup.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "tracking.py",
+        "function": "depot_opening",
+        "line": 36
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "tracking.depot_opening"
+      ],
+      "locations": [
+        {
+          "file": "tracking.py",
+          "function": "depot_opening",
+          "line": 36
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "tracking.py",
+          "function": "depot_opening",
+          "line": 35,
+          "max_attempts": null,
+          "limit": "time",
+          "max_seconds": 18
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "The 18-second stop limits retries without specifying an attempt count.",
+      "requires_human_review": false,
+      "call_sites": []
+    }
+  ]
+}

@@ -1,0 +1,973 @@
+{
+  "schema_version": "1.0",
+  "application": "notification_service",
+  "description": "Account and billing workers send templated email and asynchronous mobile alerts through separate vendors.",
+  "scenarios": [
+    {
+      "id": "NOT_001",
+      "title": "Support timeline",
+      "description": "Format a compact event for the case timeline.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "mail.py",
+        "function": "delivery_summary",
+        "line": 22
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET002",
+          "file": "mail.py",
+          "function": "delivery_summary",
+          "line": 24,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "mail.delivery_summary → mail.status propagates failures: 3 × 2 = 6 event requests.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "mail.delivery_summary",
+            "mail.status"
+          ],
+          "max_attempts": 6
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "mail.delivery_summary",
+        "mail.status"
+      ],
+      "locations": [
+        {
+          "file": "mail.py",
+          "function": "delivery_summary",
+          "line": 22
+        },
+        {
+          "file": "mail.py",
+          "function": "status",
+          "line": 16
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "mail.py",
+          "function": "delivery_summary",
+          "line": 21,
+          "max_attempts": 3,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "status",
+          "line": 15,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "mail.delivery_summary → mail.status propagates failures: 3 × 2 = 6 event requests.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": 6,
+      "call_sites": [
+        {
+          "file": "mail.py",
+          "function": "delivery_summary",
+          "line": 24,
+          "target": "mail.status"
+        }
+      ]
+    },
+    {
+      "id": "NOT_002",
+      "title": "Onboarding mail",
+      "description": "Send onboarding instructions after registration.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "welcome",
+        "line": 19
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET002",
+          "file": "service.py",
+          "function": "welcome",
+          "line": 21,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "service.welcome → mail.deliver retries the same vendor failure up to 3 × 4 = 12 times.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "service.welcome",
+            "mail.deliver"
+          ],
+          "max_attempts": 12
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "service.welcome",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "welcome",
+          "line": 19
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "welcome",
+          "line": 18,
+          "max_attempts": 3,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "service.welcome → mail.deliver retries the same vendor failure up to 3 × 4 = 12 times.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": 12,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "welcome",
+          "line": 21,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_003",
+      "title": "Renewal templates",
+      "description": "Notify a subscriber before the next billing cycle.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "renewal",
+        "line": 31
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET002",
+          "file": "service.py",
+          "function": "renewal",
+          "line": 33,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "service.renewal → service.render_notice → mail.deliver propagates failures for up to 2 × 4 = 8 sends.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "service.renewal",
+            "service.render_notice",
+            "mail.deliver"
+          ],
+          "max_attempts": 8
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "service.renewal",
+        "service.render_notice",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "renewal",
+          "line": 31
+        },
+        {
+          "file": "service.py",
+          "function": "render_notice",
+          "line": 24
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "renewal",
+          "line": 30,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "service.renewal → service.render_notice → mail.deliver propagates failures for up to 2 × 4 = 8 sends.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": 8,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "renewal",
+          "line": 33,
+          "target": "service.render_notice"
+        },
+        {
+          "file": "service.py",
+          "function": "render_notice",
+          "line": 27,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_004",
+      "title": "Fraud alert deadline",
+      "description": "Prioritize account protection within the worker time budget.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "fraud_alert",
+        "line": 37
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET002",
+          "file": "service.py",
+          "function": "fraud_alert",
+          "line": 39,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "service.fraud_alert → mail.deliver can repeat vendor failures. A 15-second budget supplies no attempt count.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "service.fraud_alert",
+            "mail.deliver"
+          ],
+          "max_attempts": null
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "service.fraud_alert",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "fraud_alert",
+          "line": 37
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "fraud_alert",
+          "line": 36,
+          "max_attempts": null,
+          "limit": "time",
+          "max_seconds": 15
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "service.fraud_alert → mail.deliver can repeat vendor failures. A 15-second budget supplies no attempt count.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "fraud_alert",
+          "line": 39,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_005",
+      "title": "Sequential audit and confirmation",
+      "description": "Check the email trail before sending a login confirmation.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "audit_login",
+        "line": 42
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.audit_login"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "audit_login",
+          "line": 42
+        },
+        {
+          "file": "mail.py",
+          "function": "status",
+          "line": 16
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "mail.py",
+          "function": "status",
+          "line": 15,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "Both calls are siblings in an undecorated worker. Failure of the second cannot replay the first.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "sibling_paths": [
+        [
+          "service.audit_login",
+          "mail.status"
+        ],
+        [
+          "service.audit_login",
+          "mail.deliver"
+        ]
+      ],
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "audit_login",
+          "line": 44,
+          "target": "mail.status"
+        },
+        {
+          "file": "service.py",
+          "function": "audit_login",
+          "line": 45,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_006",
+      "title": "Mobile shipping notice",
+      "description": "Tell the customer where to track a parcel.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "shipping_text",
+        "line": 49
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.shipping_text",
+        "sms.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "shipping_text",
+          "line": 49
+        },
+        {
+          "file": "sms.py",
+          "function": "deliver",
+          "line": 7
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "shipping_text",
+          "line": 48,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "Only the worker retries. The same-named mail.deliver belongs to a different module.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "shipping_text",
+          "line": 51,
+          "target": "sms.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_007",
+      "title": "Optional digest",
+      "description": "Record a skipped digest when the vendor cannot accept it.",
+      "category": "negative",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "optional_digest",
+        "line": 55
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.optional_digest",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "optional_digest",
+          "line": 55
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "optional_digest",
+          "line": 54,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "exception_analysis",
+        "control_flow_analysis",
+        "cross_module_resolution"
+      ],
+      "reasoning": "Every ordinary mail failure becomes False. The outer default predicate only retries exceptions.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "optional_digest",
+          "line": 58,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_008",
+      "title": "Operator resend",
+      "description": "Handle an operator's explicit resend request.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "resend",
+        "line": 65
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.resend",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "resend",
+          "line": 65
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "resend",
+          "line": 64,
+          "max_attempts": 1,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "The outer budget permits one call, so only the mail layer can repeat.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "resend",
+          "line": 67,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_009",
+      "title": "Separate mobile error classes",
+      "description": "Allow another submission on rejected gateway responses.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "verify",
+        "line": 71
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Decide whether mixed failures count as the same failing operation before asserting amplification."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.verify",
+        "sms.send_code",
+        "sms.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "verify",
+          "line": 71
+        },
+        {
+          "file": "sms.py",
+          "function": "send_code",
+          "line": 21
+        },
+        {
+          "file": "sms.py",
+          "function": "deliver",
+          "line": 7
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "verify",
+          "line": 70,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "sms.py",
+          "function": "send_code",
+          "line": 16,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "exception_analysis",
+        "argument_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "Timeouts bypass the outer status predicate. Status errors bypass the inner timeout predicate. A timeout followed by a status error can still restart the send.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "verify",
+          "line": 73,
+          "target": "sms.send_code"
+        },
+        {
+          "file": "sms.py",
+          "function": "send_code",
+          "line": 23,
+          "target": "sms.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_010",
+      "title": "Invitation wrapper",
+      "description": "Use the team's standard invitation template.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "invite",
+        "line": 76
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.invite",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "invite",
+          "line": 76
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "The invitation wrapper delegates all retry decisions to the mail vendor adapter.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "invite",
+          "line": 78,
+          "target": "mail.deliver"
+        }
+      ]
+    },
+    {
+      "id": "NOT_011",
+      "title": "Merchant suppression policy",
+      "description": "Let the merchant decide which delivery failures may be ignored.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "service.py",
+        "function": "send_receipt",
+        "line": 82
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Inspect the suppression policy before claiming propagation or a product."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "service.send_receipt",
+        "mail.deliver"
+      ],
+      "locations": [
+        {
+          "file": "service.py",
+          "function": "send_receipt",
+          "line": 82
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 8
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "service.py",
+          "function": "send_receipt",
+          "line": 81,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "mail.py",
+          "function": "deliver",
+          "line": 7,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "exception_analysis",
+        "control_flow_analysis",
+        "argument_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "The merchant callback determines whether an exhausted send is re-raised.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "service.py",
+          "function": "send_receipt",
+          "line": 85,
+          "target": "mail.deliver"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,544 @@
+{
+  "schema_version": "1.0",
+  "application": "order_processing",
+  "description": "Queue handlers allocate warehouse tickets, collect deposits, debit cards and arrange carrier pickups.",
+  "scenarios": [
+    {
+      "id": "ORD_001",
+      "title": "Outbound parcel dispatch",
+      "description": "Book the outbound parcel when packing completes.",
+      "category": "combined",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "dispatch",
+        "line": 14
+      },
+      "rules_evaluated": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "orders.py",
+          "function": "dispatch",
+          "line": 13,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The dispatch worker waits one second but never stops retrying.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        },
+        {
+          "rule_id": "RET002",
+          "file": "orders.py",
+          "function": "dispatch",
+          "line": 16,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "orders.dispatch → fulfillment.reserve_pickup → gateways.book_parcel repeats carrier failures with no finite outer limit.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "orders.dispatch",
+            "fulfillment.reserve_pickup",
+            "gateways.book_parcel"
+          ],
+          "max_attempts": null
+        },
+        {
+          "rule_id": "RET001",
+          "file": "gateways.py",
+          "function": "book_parcel",
+          "line": 12,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Each dispatch attempt sends a newly allocated UUID to the carrier for the same order.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [],
+      "call_path": [
+        "orders.dispatch",
+        "fulfillment.reserve_pickup",
+        "gateways.book_parcel"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "dispatch",
+          "line": 14
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "reserve_pickup",
+          "line": 9
+        },
+        {
+          "file": "gateways.py",
+          "function": "book_parcel",
+          "line": 10
+        },
+        {
+          "file": "references.py",
+          "function": "booking_key",
+          "line": 11
+        },
+        {
+          "file": "references.py",
+          "function": "issue_reference",
+          "line": 6
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "orders.py",
+          "function": "dispatch",
+          "line": 13,
+          "max_attempts": null,
+          "limit": "unbounded"
+        },
+        {
+          "file": "gateways.py",
+          "function": "book_parcel",
+          "line": 9,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "references.issue_reference()",
+        "references.booking_key()",
+        "reference",
+        "gateways.book_parcel",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "call_graph",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution"
+      ],
+      "reasoning": "Every outer attempt allocates another booking key. Carrier retries reuse it only within that attempt. Exhaustion reaches a worker with no stopping condition.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "key_source_path": [
+        "fulfillment.reserve_pickup",
+        "references.booking_key",
+        "references.issue_reference"
+      ],
+      "call_sites": [
+        {
+          "file": "orders.py",
+          "function": "dispatch",
+          "line": 16,
+          "target": "fulfillment.reserve_pickup"
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "reserve_pickup",
+          "line": 12,
+          "target": "gateways.book_parcel"
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "reserve_pickup",
+          "line": 11,
+          "target": "references.booking_key"
+        },
+        {
+          "file": "references.py",
+          "function": "booking_key",
+          "line": 13,
+          "target": "references.issue_reference"
+        }
+      ]
+    },
+    {
+      "id": "ORD_002",
+      "title": "Warehouse ticket fan-out",
+      "description": "Prepare a printable ticket for the next available picker.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "allocate",
+        "line": 20
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET002",
+          "file": "orders.py",
+          "function": "allocate",
+          "line": 22,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "orders.allocate → fulfillment.pick_ticket permits 2 × 3 = 6 ticket attempts.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "orders.allocate",
+            "fulfillment.pick_ticket"
+          ],
+          "max_attempts": 6
+        },
+        {
+          "rule_id": "RET002",
+          "file": "fulfillment.py",
+          "function": "pick_ticket",
+          "line": 18,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "fulfillment.pick_ticket → gateways.bin_location permits 3 × 4 = 12 lookups per ticket invocation; 24 across allocation.",
+          "suggested_fix": "Keep retries at one layer and remove the other retry policy.",
+          "call_path": [
+            "fulfillment.pick_ticket",
+            "gateways.bin_location"
+          ],
+          "max_attempts": 12
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET003"
+      ],
+      "call_path": [
+        "orders.allocate",
+        "fulfillment.pick_ticket",
+        "gateways.bin_location"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "allocate",
+          "line": 20
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "pick_ticket",
+          "line": 16
+        },
+        {
+          "file": "gateways.py",
+          "function": "bin_location",
+          "line": 20
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "orders.py",
+          "function": "allocate",
+          "line": 19,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "pick_ticket",
+          "line": 15,
+          "max_attempts": 3,
+          "limit": "attempts"
+        },
+        {
+          "file": "gateways.py",
+          "function": "bin_location",
+          "line": 19,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "Three policies can repeat the lookup. Count adjacent pairs once each; the whole path allows 2 × 3 × 4 = 24 bin requests.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": 24,
+      "call_sites": [
+        {
+          "file": "orders.py",
+          "function": "allocate",
+          "line": 22,
+          "target": "fulfillment.pick_ticket"
+        },
+        {
+          "file": "fulfillment.py",
+          "function": "pick_ticket",
+          "line": 18,
+          "target": "gateways.bin_location"
+        }
+      ]
+    },
+    {
+      "id": "ORD_003",
+      "title": "Custom order deposit",
+      "description": "Collect a deposit for a made-to-order item.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "collect_deposit",
+        "line": 26
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "orders.py",
+          "function": "collect_deposit",
+          "line": 28,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The deposit POST embeds a new UUID on each attempt under the imported dispatch budget.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "orders.collect_deposit"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "collect_deposit",
+          "line": 26
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "orders.py",
+          "function": "collect_deposit",
+          "line": 25,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "The deposit POST embeds a new UUID on each attempt under the imported dispatch budget.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "ORD_004",
+      "title": "Confirmed checkout",
+      "description": "Charge a confirmed order using its public operation reference.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "checkout",
+        "line": 37
+      },
+      "rules_evaluated": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "orders.checkout",
+        "gateways.charge"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "checkout",
+          "line": 37
+        },
+        {
+          "file": "gateways.py",
+          "function": "charge",
+          "line": 26
+        },
+        {
+          "file": "references.py",
+          "function": "issue_reference",
+          "line": 6
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "gateways.py",
+          "function": "charge",
+          "line": 25,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "references.issue_reference()",
+        "key",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "Checkout issues one UUID before the only retry boundary. The card adapter has three attempts using the same key.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "key_source_path": [
+        "orders.checkout",
+        "references.issue_reference"
+      ],
+      "call_sites": [
+        {
+          "file": "orders.py",
+          "function": "checkout",
+          "line": 40,
+          "target": "gateways.charge"
+        },
+        {
+          "file": "orders.py",
+          "function": "checkout",
+          "line": 39,
+          "target": "references.issue_reference"
+        }
+      ]
+    },
+    {
+      "id": "ORD_005",
+      "title": "Resume a carrier booking",
+      "description": "Resume a booking from a saved carrier receipt.",
+      "category": "negative",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "rebook",
+        "line": 43
+      },
+      "rules_evaluated": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "orders.rebook",
+        "gateways.book_parcel"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "rebook",
+          "line": 43
+        },
+        {
+          "file": "gateways.py",
+          "function": "book_parcel",
+          "line": 10
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "gateways.py",
+          "function": "book_parcel",
+          "line": 9,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "reference",
+        "gateways.book_parcel",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "The same adapter used by dispatch receives a saved reference here. Only the finite carrier policy runs.",
+      "requires_human_review": false,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "orders.py",
+          "function": "rebook",
+          "line": 45,
+          "target": "gateways.book_parcel"
+        }
+      ]
+    }
+  ]
+}

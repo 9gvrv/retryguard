@@ -1,0 +1,736 @@
+{
+  "schema_version": "1.0",
+  "application": "inventory_service",
+  "description": "Supplier reads and independently scheduled jobs keep a regional stock mirror up to date.",
+  "scenarios": [
+    {
+      "id": "INV_001",
+      "title": "Live availability",
+      "description": "Return units available for immediate dispatch.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "availability",
+        "line": 15
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "supplier.py",
+          "function": "availability",
+          "line": 14,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Bare @retry uses the never-stop default. A request timeout only ends one attempt.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "supplier.availability"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "availability",
+          "line": 15
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "availability",
+          "line": 14,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "Bare @retry uses the never-stop default. A request timeout only ends one attempt.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_002",
+      "title": "Depot discovery",
+      "description": "Read the newline-delimited warehouse directory.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "list_depots",
+        "line": 23
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "supplier.py",
+          "function": "list_depots",
+          "line": 22,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Calling retry() leaves the default stop unchanged, so directory failures can repeat indefinitely.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "supplier.list_depots"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "list_depots",
+          "line": 23
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "list_depots",
+          "line": 22,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "Calling retry() leaves the default stop unchanged, so directory failures can repeat indefinitely.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_003",
+      "title": "Manifest polling",
+      "description": "Fetch a snapshot tag for conditional downloads.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "manifest_version",
+        "line": 31
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "supplier.py",
+          "function": "manifest_version",
+          "line": 30,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Explicit stop_never allows unlimited polls even with a two-second wait.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "supplier.manifest_version"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "manifest_version",
+          "line": 31
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "manifest_version",
+          "line": 30,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "Explicit stop_never allows unlimited polls even with a two-second wait.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_004",
+      "title": "Snapshot synchronization",
+      "description": "Replace a depot snapshot after a physical count.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "sync_stock",
+        "line": 15
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "jobs.py",
+          "function": "sync_stock",
+          "line": 14,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The aliased decorator supplies only a fixed wait; no stop limits failed uploads.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "jobs.sync_stock"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "sync_stock",
+          "line": 15
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "sync_stock",
+          "line": 14,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "The aliased decorator supplies only a fixed wait; no stop limits failed uploads.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_005",
+      "title": "Index backoff",
+      "description": "Request a search index rebuild after a catalog import.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "refresh_index",
+        "line": 21
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "jobs.py",
+          "function": "refresh_index",
+          "line": 20,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The exponential maximum caps sleep at 30 seconds. It does not stop rebuild attempts.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "jobs.refresh_index"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "refresh_index",
+          "line": 21
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "refresh_index",
+          "line": 20,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "The exponential maximum caps sleep at 30 seconds. It does not stop rebuild attempts.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_006",
+      "title": "Checkpoint recovery",
+      "description": "Find the most recent acknowledged supplier update.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "read_watermark",
+        "line": 29
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET003",
+          "file": "jobs.py",
+          "function": "read_watermark",
+          "line": 28,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The imported keep_polling alias resolves to stop_never.",
+          "suggested_fix": "Set a finite attempt or time budget."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002"
+      ],
+      "call_path": [
+        "jobs.read_watermark"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "read_watermark",
+          "line": 29
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "read_watermark",
+          "line": 28,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "The imported keep_polling alias resolves to stop_never.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_007",
+      "title": "Pick list reservations",
+      "description": "Return units already allocated to pick lists.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "reserved",
+        "line": 39
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "supplier.reserved"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "reserved",
+          "line": 39
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "reserved",
+          "line": 38,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "The third failed lookup ends the retry cycle.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_008",
+      "title": "Daily reporting cutoff",
+      "description": "Update daily totals before the reporting cutoff.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "publish_summary",
+        "line": 35
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "jobs.publish_summary"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "publish_summary",
+          "line": 35
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "publish_summary",
+          "line": 34,
+          "max_attempts": null,
+          "limit": "time",
+          "max_seconds": 12
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "The elapsed-time stop ends retries after the budget is reached, regardless of the fixed wait.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_009",
+      "title": "Snapshot retirement",
+      "description": "Retire an old version when all consumers have advanced.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "archive_snapshot",
+        "line": 41
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "jobs.archive_snapshot"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "archive_snapshot",
+          "line": 41
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "archive_snapshot",
+          "line": 40,
+          "max_attempts": 5,
+          "limit": "attempts_or_time",
+          "max_seconds": 20
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution"
+      ],
+      "reasoning": "The OR combination stops at five attempts or twenty seconds, whichever triggers first.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_010",
+      "title": "Interactive price check",
+      "description": "Quote the wholesale price in cents.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "unit_price",
+        "line": 47
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "supplier.unit_price"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "unit_price",
+          "line": 47
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "unit_price",
+          "line": 46,
+          "max_attempts": null,
+          "limit": "time",
+          "max_seconds": 3
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "PRICE_LIMIT binds a three-second stop in the same module.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_011",
+      "title": "Shared catalog budget",
+      "description": "Download one compressed batch for offline indexing.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "supplier.py",
+        "function": "catalog_page",
+        "line": 55
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "supplier.catalog_page"
+      ],
+      "locations": [
+        {
+          "file": "supplier.py",
+          "function": "catalog_page",
+          "line": 55
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "supplier.py",
+          "function": "catalog_page",
+          "line": 54,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "local_data_flow",
+        "cross_module_resolution"
+      ],
+      "reasoning": "PAGE_LIMIT resolves to four attempts in policies.py.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "INV_012",
+      "title": "Returns worker mode",
+      "description": "Rebuild the returned stock view during scheduled maintenance.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "jobs.py",
+        "function": "sync_returns",
+        "line": 47
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET003",
+          "reason": "Deployment settings determine which policy is active."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "jobs.sync_returns"
+      ],
+      "locations": [
+        {
+          "file": "jobs.py",
+          "function": "sync_returns",
+          "line": 47
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "jobs.py",
+          "function": "sync_returns",
+          "line": 46,
+          "max_attempts": null,
+          "limit": "unknown"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis"
+      ],
+      "reasoning": "Continuous mode selects stop_never; the alternative stops after thirty seconds.",
+      "requires_human_review": true,
+      "call_sites": []
+    }
+  ]
+}

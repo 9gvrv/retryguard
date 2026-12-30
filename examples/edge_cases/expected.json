@@ -1,0 +1,1106 @@
+{
+  "schema_version": "1.0",
+  "application": "edge_cases",
+  "description": "Partner extensions, configurable feeds and legacy transports exercise the limits of static evidence.",
+  "scenarios": [
+    {
+      "id": "EDGE_001",
+      "title": "Voucher fallback",
+      "description": "Honor an optional reference supplied by point-of-sale terminals.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "credits.py",
+        "function": "redeem",
+        "line": 14
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Check terminal inputs; allocate any fallback before retrying."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "credits.redeem"
+      ],
+      "locations": [
+        {
+          "file": "credits.py",
+          "function": "redeem",
+          "line": 14
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "credits.py",
+          "function": "redeem",
+          "line": 13,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "reference or uuid.uuid4()",
+        "key",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow",
+        "control_flow_analysis"
+      ],
+      "reasoning": "A truthy terminal reference survives retries. A missing or empty value creates a UUID each time.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_002",
+      "title": "Serialized credit worker",
+      "description": "Post a store credit from a serialized worker queue.",
+      "category": "negative",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "credits.py",
+        "function": "apply_credit",
+        "line": 29
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Confirm cache lifetime and serialization; plain function tracing would miss memoization."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "credits.apply_credit",
+        "credits.credit_key"
+      ],
+      "locations": [
+        {
+          "file": "credits.py",
+          "function": "apply_credit",
+          "line": 29
+        },
+        {
+          "file": "credits.py",
+          "function": "credit_key",
+          "line": 23
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "credits.py",
+          "function": "apply_credit",
+          "line": 28,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "event",
+        "credit_key(event)",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "symbol_resolution",
+        "argument_resolution",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "For one serialized worker with no cache clearing, the same event hits the cache on subsequent attempts.",
+      "requires_human_review": true,
+      "call_sites": [
+        {
+          "file": "credits.py",
+          "function": "apply_credit",
+          "line": 34,
+          "target": "credits.credit_key"
+        }
+      ]
+    },
+    {
+      "id": "EDGE_003",
+      "title": "Tenant header selection",
+      "description": "Send a promotion with the tenant's configured reference field.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "credits.py",
+        "function": "grant_points",
+        "line": 39
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Check whether the configured field is Idempotency-Key."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "credits.grant_points"
+      ],
+      "locations": [
+        {
+          "file": "credits.py",
+          "function": "grant_points",
+          "line": 39
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "credits.py",
+          "function": "grant_points",
+          "line": 38,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "headers[header_name]",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "A UUID is regenerated but the tenant supplies the header name.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_004",
+      "title": "Rollout gate",
+      "description": "Respect the partner's rollout flag.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "routing.py",
+        "function": "forward",
+        "line": 16
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "The contract does not prescribe reporting for conditional edges. Six applies only on the enabled path."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "routing.forward",
+        "routing.publish"
+      ],
+      "locations": [
+        {
+          "file": "routing.py",
+          "function": "forward",
+          "line": 16
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 10
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "routing.py",
+          "function": "forward",
+          "line": 15,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 9,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis"
+      ],
+      "reasoning": "With enabled=True both layers replay publication failures; the disabled branch does nothing.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": 6,
+      "suggested_fix": "Keep retries on publish alone.",
+      "bound_condition": "enabled is True",
+      "call_sites": [
+        {
+          "file": "routing.py",
+          "function": "forward",
+          "line": 19,
+          "target": "routing.publish"
+        }
+      ]
+    },
+    {
+      "id": "EDGE_005",
+      "title": "Transport registry",
+      "description": "Choose the active transport at dispatch time.",
+      "category": "unsupported",
+      "difficulty": "hard",
+      "scope": "unsupported",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "routing.py",
+        "function": "route",
+        "line": 23
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Inspect runtime registrations before attributing another boundary."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "routing.route"
+      ],
+      "locations": [
+        {
+          "file": "routing.py",
+          "function": "route",
+          "line": 23
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "routing.py",
+          "function": "route",
+          "line": 22,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "decorator_detection",
+        "import_resolution"
+      ],
+      "reasoning": "The dictionary lookup can return a retried or plain transport.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_006",
+      "title": "Partner replay flag",
+      "description": "Redeliver a flagged partner event.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "routing.py",
+        "function": "replay",
+        "line": 35
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Determine whether exhausted exceptions can carry replay_allowed."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "routing.replay",
+        "routing.publish"
+      ],
+      "locations": [
+        {
+          "file": "routing.py",
+          "function": "replay",
+          "line": 35
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 10
+        },
+        {
+          "file": "routing.py",
+          "function": "should_replay",
+          "line": 28
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "routing.py",
+          "function": "replay",
+          "line": 34,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 9,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis",
+        "exception_analysis"
+      ],
+      "reasoning": "The custom predicate reads a provider-specific error attribute.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "routing.py",
+          "function": "replay",
+          "line": 37,
+          "target": "routing.publish"
+        }
+      ]
+    },
+    {
+      "id": "EDGE_007",
+      "title": "Escalation callback",
+      "description": "Delegate escalation to the active incident handler.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "routing.py",
+        "function": "guarded_publish",
+        "line": 41
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Inspect the incident handler for propagation."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "routing.guarded_publish",
+        "routing.publish"
+      ],
+      "locations": [
+        {
+          "file": "routing.py",
+          "function": "guarded_publish",
+          "line": 41
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 10
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "routing.py",
+          "function": "guarded_publish",
+          "line": 40,
+          "max_attempts": 2,
+          "limit": "attempts"
+        },
+        {
+          "file": "routing.py",
+          "function": "publish",
+          "line": 9,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis",
+        "exception_analysis",
+        "argument_resolution"
+      ],
+      "reasoning": "The error handler may return normally or raise after publication fails.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "call_sites": [
+        {
+          "file": "routing.py",
+          "function": "guarded_publish",
+          "line": 44,
+          "target": "routing.publish"
+        }
+      ]
+    },
+    {
+      "id": "EDGE_008",
+      "title": "Recursive account routing",
+      "description": "Notify the root account responsible for a nested tenant.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "routing.py",
+        "function": "notify_owner",
+        "line": 50
+      },
+      "rules_evaluated": [
+        "RET002"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET002",
+          "reason": "Depth depends on the path. The contract does not define self-edge reporting."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "routing.notify_owner",
+        "routing.notify_owner"
+      ],
+      "locations": [
+        {
+          "file": "routing.py",
+          "function": "notify_owner",
+          "line": 50
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "routing.py",
+          "function": "notify_owner",
+          "line": 49,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis",
+        "exception_analysis"
+      ],
+      "reasoning": "A path with a slash re-enters the decorated function. Repeated leaf failure can restart the descent.",
+      "requires_human_review": true,
+      "amplified_path_max_attempts": null,
+      "suggested_fix": "Resolve the root first and retry only the final POST.",
+      "call_sites": [
+        {
+          "file": "routing.py",
+          "function": "notify_owner",
+          "line": 53,
+          "target": "routing.notify_owner"
+        }
+      ]
+    },
+    {
+      "id": "EDGE_009",
+      "title": "Supervisor cancellation",
+      "description": "Download outstanding records during a catch-up run.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "budgets.py",
+        "function": "drain_feed",
+        "line": 17
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET003",
+          "reason": "Check supervisor behavior; arbitrary stop callbacks are opaque."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "budgets.drain_feed"
+      ],
+      "locations": [
+        {
+          "file": "budgets.py",
+          "function": "drain_feed",
+          "line": 17
+        },
+        {
+          "file": "budgets.py",
+          "function": "cancelled",
+          "line": 11
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "budgets.py",
+          "function": "drain_feed",
+          "line": 16,
+          "max_attempts": null,
+          "limit": "unknown"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "call_graph",
+        "control_flow_analysis"
+      ],
+      "reasoning": "A supervisor flag can terminate the job, but the custom callback supplies no guaranteed deadline.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_010",
+      "title": "Daemon selection",
+      "description": "Read the next batch in daemon or interactive mode.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "budgets.py",
+        "function": "fetch_delta",
+        "line": 23
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET003",
+          "reason": "Check the deployment mode before classifying the active policy."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "budgets.fetch_delta"
+      ],
+      "locations": [
+        {
+          "file": "budgets.py",
+          "function": "fetch_delta",
+          "line": 23
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "budgets.py",
+          "function": "fetch_delta",
+          "line": 22,
+          "max_attempts": null,
+          "limit": "unknown"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "control_flow_analysis"
+      ],
+      "reasoning": "An environment value selects unlimited polling or two attempts at import time.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_011",
+      "title": "Regional feed extension",
+      "description": "Honor the regional extension's price feed budget.",
+      "category": "ambiguous",
+      "difficulty": "medium",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "budgets.py",
+        "function": "fetch_prices",
+        "line": 29
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET003",
+          "reason": "Obtain the external policy definition; an explicit unknown stop is not the default."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "budgets.fetch_prices"
+      ],
+      "locations": [
+        {
+          "file": "budgets.py",
+          "function": "fetch_prices",
+          "line": 29
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "budgets.py",
+          "function": "fetch_prices",
+          "line": 28,
+          "max_attempts": null,
+          "limit": "unknown"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "cross_module_resolution"
+      ],
+      "reasoning": "The extension supplying feed_stop is outside the source tree.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_012",
+      "title": "Late-bound feed reader",
+      "description": "Build a feed reader after the tenant configuration arrives.",
+      "category": "unsupported",
+      "difficulty": "hard",
+      "scope": "unsupported",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "budgets.py",
+        "function": "configure_reader",
+        "line": 34
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET003",
+          "reason": "Inspect the factory argument. The path records wrapping, not a call during configuration."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "budgets.configure_reader"
+      ],
+      "locations": [
+        {
+          "file": "budgets.py",
+          "function": "configure_reader",
+          "line": 34
+        },
+        {
+          "file": "budgets.py",
+          "function": "read_feed",
+          "line": 39
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "budgets.py",
+          "function": "configure_reader",
+          "line": 36,
+          "max_attempts": null,
+          "limit": "unknown"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "call_graph",
+        "retry_policy_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "import_resolution"
+      ],
+      "reasoning": "The factory returns a decorated reader whose stop is supplied at runtime.",
+      "requires_human_review": true,
+      "wrapped_function": "budgets.read_feed",
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_013",
+      "title": "Warranty resubmission",
+      "description": "Submit a warranty claim over an unreliable connection.",
+      "category": "unsupported",
+      "difficulty": "medium",
+      "scope": "unsupported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "legacy.py",
+        "function": "submit_claim",
+        "line": 15
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "legacy.submit_claim"
+      ],
+      "locations": [
+        {
+          "file": "legacy.py",
+          "function": "submit_claim",
+          "line": 15
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "legacy.py",
+          "function": "submit_claim",
+          "line": 17,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "control_flow_analysis",
+        "argument_resolution"
+      ],
+      "reasoning": "A timeout re-enters the loop and allocates a new claim key on the next POST.",
+      "requires_human_review": false,
+      "suggested_fix": "Allocate a claim reference before the loop.",
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_014",
+      "title": "Queue reconnection",
+      "description": "Wait for the queue server to respond after maintenance.",
+      "category": "unsupported",
+      "difficulty": "easy",
+      "scope": "unsupported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "legacy.py",
+        "function": "read_queue",
+        "line": 32
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "legacy.read_queue"
+      ],
+      "locations": [
+        {
+          "file": "legacy.py",
+          "function": "read_queue",
+          "line": 32
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "legacy.py",
+          "function": "read_queue",
+          "line": 34,
+          "max_attempts": null,
+          "limit": "unbounded"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "control_flow_analysis",
+        "exception_analysis"
+      ],
+      "reasoning": "Persistent connection failures keep the worker in the manual loop forever.",
+      "requires_human_review": false,
+      "suggested_fix": "Limit reconnect attempts and return control to the scheduler.",
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_015",
+      "title": "Return authorization",
+      "description": "Open a new return authorization.",
+      "category": "unsupported",
+      "difficulty": "hard",
+      "scope": "unsupported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "legacy.py",
+        "function": "submit_return",
+        "line": 56
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "legacy.submit_return"
+      ],
+      "locations": [
+        {
+          "file": "legacy.py",
+          "function": "submit_return",
+          "line": 56
+        },
+        {
+          "file": "legacy.py",
+          "function": "reconnect",
+          "line": 41
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "legacy.py",
+          "function": "submit_return",
+          "line": 55,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "decorator_detection",
+        "call_graph",
+        "exception_analysis",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "The reconnect wrapper repeats the submission on a connection error, regenerating the header.",
+      "requires_human_review": false,
+      "suggested_fix": "Supply one return reference from outside the wrapper.",
+      "call_sites": []
+    },
+    {
+      "id": "EDGE_016",
+      "title": "Vendor SDK backoff",
+      "description": "Read a claim with the partner SDK's usual timeout budget.",
+      "category": "unsupported",
+      "difficulty": "easy",
+      "scope": "unsupported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "legacy.py",
+        "function": "lookup_claim",
+        "line": 67
+      },
+      "rules_evaluated": [
+        "RET003"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "legacy.lookup_claim"
+      ],
+      "locations": [
+        {
+          "file": "legacy.py",
+          "function": "lookup_claim",
+          "line": 67
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "legacy.py",
+          "function": "lookup_claim",
+          "line": 66,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "unsupported",
+        "decorator_detection",
+        "import_resolution",
+        "retry_policy_resolution"
+      ],
+      "reasoning": "The backoff library caps calls at three. Its decorators are outside the Tenacity contract.",
+      "requires_human_review": false,
+      "call_sites": []
+    }
+  ]
+}

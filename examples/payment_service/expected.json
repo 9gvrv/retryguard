@@ -1,0 +1,795 @@
+{
+  "schema_version": "1.0",
+  "application": "payment_service",
+  "description": "Card checkout, refunds and settlement with a separate bank adapter and accounting ledger.",
+  "scenarios": [
+    {
+      "id": "PAY_001",
+      "title": "Authorization at checkout",
+      "description": "Reserve funds and return the authorization for fulfillment.",
+      "category": "positive",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "create_payment",
+        "line": 17
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "payments.py",
+          "function": "create_payment",
+          "line": 19,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The authorization POST constructs a new UUID in its idempotency header on every attempt.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.create_payment"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "create_payment",
+          "line": 17
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "create_payment",
+          "line": 16,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution"
+      ],
+      "reasoning": "The authorization POST constructs a new UUID in its idempotency header on every attempt.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_002",
+      "title": "Refund reference aliases",
+      "description": "Apply a credit against a settled payment.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "refund",
+        "line": 43
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "payments.py",
+          "function": "refund",
+          "line": 48,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Each refund regenerates refund_id and copies it through reference into the POST headers.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.refund"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "refund",
+          "line": 43
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "refund",
+          "line": 42,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "refund_id",
+        "reference",
+        "headers.Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "Each refund regenerates refund_id and copies it through reference into the POST headers.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_003",
+      "title": "Dispute desk reference",
+      "description": "Request manual review of a contested payment.",
+      "category": "positive",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "open_dispute",
+        "line": 61
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "payments.py",
+          "function": "open_dispute",
+          "line": 64,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The dispute helper returns a fresh UUID for each POST attempt.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.open_dispute",
+        "payments.dispute_reference"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "open_dispute",
+          "line": 61
+        },
+        {
+          "file": "payments.py",
+          "function": "dispute_reference",
+          "line": 55
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "open_dispute",
+          "line": 60,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "key",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "call_graph",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "The dispute helper returns a fresh UUID for each POST attempt.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "payments.py",
+          "function": "open_dispute",
+          "line": 63,
+          "target": "payments.dispute_reference"
+        }
+      ]
+    },
+    {
+      "id": "PAY_004",
+      "title": "Ledger allocation alias",
+      "description": "Post the gross sale before fee settlement.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "ledger.py",
+        "function": "create_transaction",
+        "line": 15
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "ledger.py",
+          "function": "create_transaction",
+          "line": 18,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "The imported allocator generates a UUID inside each ledger attempt.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "ledger.create_transaction",
+        "orders.transaction_id"
+      ],
+      "locations": [
+        {
+          "file": "ledger.py",
+          "function": "create_transaction",
+          "line": 15
+        },
+        {
+          "file": "orders.py",
+          "function": "transaction_id",
+          "line": 14
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "ledger.py",
+          "function": "create_transaction",
+          "line": 14,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "allocate()",
+        "reference",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "The imported allocator generates a UUID inside each ledger attempt.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "ledger.py",
+          "function": "create_transaction",
+          "line": 17,
+          "target": "orders.transaction_id"
+        }
+      ]
+    },
+    {
+      "id": "PAY_005",
+      "title": "Merchant sweep",
+      "description": "Sweep cleared funds to the merchant's bank.",
+      "category": "positive",
+      "difficulty": "hard",
+      "scope": "supported",
+      "ground_truth": "violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "pay_merchant",
+        "line": 72
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "error",
+      "expected_findings": [
+        {
+          "rule_id": "RET001",
+          "file": "provider.py",
+          "function": "transfer",
+          "line": 8,
+          "confidence": "high",
+          "expected_action": "error",
+          "reason": "Each sweep passes a new UUID to the bank adapter as the transfer header.",
+          "suggested_fix": "Generate one key per operation before retrying and pass it to the write."
+        }
+      ],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.pay_merchant",
+        "provider.transfer"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "pay_merchant",
+          "line": 72
+        },
+        {
+          "file": "provider.py",
+          "function": "transfer",
+          "line": 6
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "pay_merchant",
+          "line": 71,
+          "max_attempts": 4,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "key",
+        "reference",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "Each sweep passes a new UUID to the bank adapter as the transfer header.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "payments.py",
+          "function": "pay_merchant",
+          "line": 75,
+          "target": "provider.transfer"
+        }
+      ]
+    },
+    {
+      "id": "PAY_006",
+      "title": "One capture per shipment",
+      "description": "Return the settlement reference for a shipped order.",
+      "category": "negative",
+      "difficulty": "medium",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "orders.py",
+        "function": "settle_order",
+        "line": 8
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "orders.settle_order",
+        "payments.capture_payment"
+      ],
+      "locations": [
+        {
+          "file": "orders.py",
+          "function": "settle_order",
+          "line": 8
+        },
+        {
+          "file": "payments.py",
+          "function": "capture_payment",
+          "line": 30
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "capture_payment",
+          "line": 29,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "operation_id",
+        "key",
+        "Idempotency-Key",
+        "requests.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "local_data_flow",
+        "argument_resolution",
+        "interprocedural_data_flow",
+        "cross_module_resolution",
+        "symbol_resolution",
+        "call_graph"
+      ],
+      "reasoning": "Checkout allocates the key before capture starts. All capture attempts reuse that argument.",
+      "requires_human_review": false,
+      "call_sites": [
+        {
+          "file": "orders.py",
+          "function": "settle_order",
+          "line": 11,
+          "target": "payments.capture_payment"
+        }
+      ]
+    },
+    {
+      "id": "PAY_007",
+      "title": "Support trace",
+      "description": "Release an authorization and log a support correlation ID.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "void_hold",
+        "line": 79
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.void_hold"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "void_hold",
+          "line": 79
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "void_hold",
+          "line": 78,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "key",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow"
+      ],
+      "reasoning": "Only the log receives the UUID. The void request uses the caller’s key.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_008",
+      "title": "Receipt request tracing",
+      "description": "Replace the hosted receipt link for a settled payment.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "attach_receipt",
+        "line": 88
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.attach_receipt"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "attach_receipt",
+          "line": 88
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "attach_receipt",
+          "line": 87,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "uuid.uuid4()",
+        "X-Request-ID",
+        "httpx.put"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution"
+      ],
+      "reasoning": "The UUID identifies a request for tracing, not an idempotency token.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_009",
+      "title": "Statement export",
+      "description": "Queue an end-of-month export on the reporting gateway.",
+      "category": "negative",
+      "difficulty": "easy",
+      "scope": "supported",
+      "ground_truth": "no_violation",
+      "entrypoint": {
+        "file": "payments.py",
+        "function": "request_statement",
+        "line": 98
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "no_finding",
+      "expected_findings": [],
+      "expected_unknowns": [],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "payments.request_statement"
+      ],
+      "locations": [
+        {
+          "file": "payments.py",
+          "function": "request_statement",
+          "line": 98
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "payments.py",
+          "function": "request_statement",
+          "line": 97,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "argument_resolution"
+      ],
+      "reasoning": "A missing header alone does not prove key regeneration. Duplicate exports remain a business risk.",
+      "requires_human_review": false,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_010",
+      "title": "Tenant fee reference",
+      "description": "Use the tenant's reference provider for processing fees.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "ledger.py",
+        "function": "post_fee",
+        "line": 26
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Check whether the callback allocates or retrieves a reference."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "ledger.post_fee"
+      ],
+      "locations": [
+        {
+          "file": "ledger.py",
+          "function": "post_fee",
+          "line": 26
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "ledger.py",
+          "function": "post_fee",
+          "line": 25,
+          "max_attempts": 3,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "lookup(payment)",
+        "key",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "call_graph",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "A tenant callback supplies the fee key on each attempt.",
+      "requires_human_review": true,
+      "call_sites": []
+    },
+    {
+      "id": "PAY_011",
+      "title": "Batch registry",
+      "description": "Mark an imported batch as reconciled against the current job registry.",
+      "category": "ambiguous",
+      "difficulty": "hard",
+      "scope": "partial",
+      "ground_truth": "indeterminate",
+      "entrypoint": {
+        "file": "ledger.py",
+        "function": "reconcile",
+        "line": 35
+      },
+      "rules_evaluated": [
+        "RET001"
+      ],
+      "expected_action": "unknown",
+      "expected_findings": [],
+      "expected_unknowns": [
+        {
+          "rule_id": "RET001",
+          "reason": "Confirm whether the registry can change during reconciliation."
+        }
+      ],
+      "must_not_report": [
+        "RET001",
+        "RET002",
+        "RET003"
+      ],
+      "call_path": [
+        "ledger.reconcile"
+      ],
+      "locations": [
+        {
+          "file": "ledger.py",
+          "function": "reconcile",
+          "line": 35
+        }
+      ],
+      "retry_boundaries": [
+        {
+          "file": "ledger.py",
+          "function": "reconcile",
+          "line": 34,
+          "max_attempts": 2,
+          "limit": "attempts"
+        }
+      ],
+      "data_flow": [
+        "pending[batch]",
+        "Idempotency-Key",
+        "httpx.post"
+      ],
+      "required_analysis": [
+        "ast",
+        "decorator_detection",
+        "import_resolution",
+        "symbol_resolution",
+        "argument_resolution",
+        "local_data_flow",
+        "interprocedural_data_flow"
+      ],
+      "reasoning": "The mapping is supplied by the job runner and read on each attempt.",
+      "requires_human_review": true,
+      "call_sites": []
+    }
+  ]
+}
