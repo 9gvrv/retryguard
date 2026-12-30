@@ -1,11 +1,12 @@
-"""Check reporting and exit decisions before source analysis is available."""
+"""Check reporting and exit decisions independently of detection rules."""
 
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-from retryguard.cli import exit_status
+from retryguard.cli import exit_status, main
 from retryguard.models import (
     Finding,
     ScanDiagnostic,
@@ -85,3 +86,21 @@ def test_incomplete_scan_with_error(finding: Finding) -> None:
     assert "payments.py:8: error RET003" in report
     assert "orders.py:4: scan error: Invalid syntax" in report
     assert report.endswith("Scan incomplete. Files scanned: 1. Errors: 1. Warnings: 0.")
+
+
+def test_warning_only_cli(finding: Finding, capsys: pytest.CaptureFixture[str]) -> None:
+    """Exercise CLI handling with a synthetic advisory until a rule emits one."""
+    # Arrange
+    warning = replace(finding, severity=Severity.WARNING)
+    result = ScanResult(files_scanned=1, findings=(warning,))
+
+    # Act
+    with patch("retryguard.cli.scan", return_value=result):
+        status = main(["scan", "."])
+    output = capsys.readouterr()
+
+    # Assert
+    assert status == 0
+    assert output.err == ""
+    assert "warning RET003" in output.out
+    assert output.out.endswith("Errors: 0. Warnings: 1.\n")
