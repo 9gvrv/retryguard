@@ -128,3 +128,31 @@ def test_nested_retry(command: tuple[str, ...], tmp_path: Path) -> None:
         "  Fix: Keep retry ownership at one layer.\n"
         "Scan complete. Files scanned: 1. Errors: 1. Warnings: 0.\n"
     )
+
+
+def test_unstable_key(command: tuple[str, ...], tmp_path: Path) -> None:
+    """Report the write site, UUID origin and remediation through both CLIs."""
+    # Arrange
+    (tmp_path / "jobs.py").write_text(
+        "import uuid, requests, tenacity as t\n"
+        "@t.retry(stop=t.stop_after_attempt(2))\ndef run():\n"
+        "    key = str(uuid.uuid4())\n"
+        "    requests.post(url, headers={'Idempotency-Key': key})\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    proc = subprocess.run(
+        [*command, "scan", "."], cwd=tmp_path, text=True, capture_output=True
+    )
+
+    # Assert
+    assert proc.returncode == 1
+    assert proc.stderr == ""
+    assert proc.stdout == (
+        "jobs.py:5: error RET001 Unstable idempotency key\n"
+        "  Evidence: jobs.run: uuid.uuid4() at jobs.py:4 supplies "
+        "a fresh Idempotency-Key to requests POST on each retry attempt.\n"
+        "  Fix: Generate the key once per operation and pass it into jobs.run.\n"
+        "Scan complete. Files scanned: 1. Errors: 1. Warnings: 0.\n"
+    )

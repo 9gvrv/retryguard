@@ -35,7 +35,6 @@ def test_development_labels(labels: Path) -> None:
         )
         for scenario in scenarios
         for item in scenario["expected_findings"]
-        if item["rule_id"] in {"RET002", "RET003"}
     )
 
     # Act

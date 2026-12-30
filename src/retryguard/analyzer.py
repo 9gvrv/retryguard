@@ -8,7 +8,7 @@ from .analysis.call_graph import build_call_graph
 from .analysis.retry_policy import retry_policies
 from .analysis.symbols import build_index
 from .models import ScanDiagnostic, ScanResult
-from .rules import nested_retry, unbounded_retry
+from .rules import nested_retry, unbounded_retry, unstable_key
 
 # Prune generated trees before visiting their contents.
 _SKIP_DIRECTORIES = {
@@ -88,6 +88,12 @@ def scan(target: Path) -> ScanResult:
             finding = unbounded_retry.check(policy)
             if finding is not None:
                 findings.add(finding)
+    try:
+        findings.update(unstable_key.check(index, policies))
+    except RecursionError:
+        diagnostics.append(
+            ScanDiagnostic(target, "RET001 exceeded the analysis recursion limit.")
+        )
     if len(policies) > 1:
         findings.update(
             nested_retry.check(build_call_graph(index), policies, boundaries)

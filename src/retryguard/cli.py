@@ -26,7 +26,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     commands = parser.add_subparsers(required=True)
     scan_parser = commands.add_parser(
-        "scan", help="Check for nested and unbounded Tenacity retries."
+        "scan", help="Check retry policies and HTTP idempotency keys."
     )
     scan_parser.add_argument("path", type=Path, metavar="PATH")
     args = parser.parse_args(argv)
