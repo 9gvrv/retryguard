@@ -44,7 +44,7 @@ def test_invalid_invocation(
 
 
 def test_scan(command: tuple[str, ...], tmp_path: Path) -> None:
-    """A successful parse states the current limits of analysis."""
+    """A source without retry policies passes without being executed."""
     # Arrange
     (tmp_path / "orders.py").write_text("raise RuntimeError()", encoding="utf-8")
 
@@ -56,16 +56,15 @@ def test_scan(command: tuple[str, ...], tmp_path: Path) -> None:
     # Assert
     assert proc.returncode == 0
     assert proc.stderr == ""
-    assert proc.stdout == (
-        "Parsing and indexing only. Retry rules are not yet available.\n"
-        "Scan complete. Files scanned: 1. Errors: 0. Warnings: 0.\n"
-    )
+    assert proc.stdout == ("Scan complete. Files scanned: 1. Errors: 0. Warnings: 0.\n")
 
 
 def test_incomplete_scan(command: tuple[str, ...], tmp_path: Path) -> None:
     """Invalid input yields a relative diagnostic and preserves the valid count."""
     # Arrange
-    (tmp_path / "valid.py").touch()
+    (tmp_path / "valid.py").write_text(
+        "from tenacity import retry\n@retry\ndef send(): pass", encoding="utf-8"
+    )
     (tmp_path / "broken.py").write_text("\nx =\n", encoding="utf-8")
 
     # Act
@@ -77,4 +76,28 @@ def test_incomplete_scan(command: tuple[str, ...], tmp_path: Path) -> None:
     assert proc.returncode == 2
     assert proc.stdout == ""
     assert "broken.py:2: scan error:" in proc.stderr
+    assert "valid.py:2: error RET003" in proc.stderr
     assert "Scan incomplete. Files scanned: 1." in proc.stderr
+
+
+def test_unbounded_retry(command: tuple[str, ...], tmp_path: Path) -> None:
+    """Both entry points block and provide the same actionable RET003 report."""
+    # Arrange
+    (tmp_path / "jobs.py").write_text(
+        "from tenacity import retry\n@retry\ndef run(): pass", encoding="utf-8"
+    )
+
+    # Act
+    proc = subprocess.run(
+        [*command, "scan", "."], cwd=tmp_path, text=True, capture_output=True
+    )
+
+    # Assert
+    assert proc.returncode == 1
+    assert proc.stderr == ""
+    assert proc.stdout == (
+        "jobs.py:2: error RET003 Unbounded retry policy\n"
+        "  Evidence: Tenacity defaults to stop_never when stop is omitted.\n"
+        "  Fix: Set stop_after_attempt(n) or stop_after_delay(seconds).\n"
+        "Scan complete. Files scanned: 1. Errors: 1. Warnings: 0.\n"
+    )

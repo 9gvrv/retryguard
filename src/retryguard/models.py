@@ -5,6 +5,15 @@ from enum import StrEnum
 from pathlib import Path
 
 
+class StopKind(StrEnum):
+    """Stopping behavior established by static analysis."""
+
+    UNBOUNDED = "unbounded"
+    ATTEMPT_LIMIT = "attempt_limit"
+    TIME_LIMIT = "time_limit"
+    UNKNOWN = "unknown"
+
+
 class Severity(StrEnum):
     """Only errors block an otherwise complete scan."""
 
@@ -20,6 +29,22 @@ class SourceLocation:
     path: Path
     # One-based to match Python's AST and editor line numbers.
     line: int
+
+
+@dataclass(frozen=True, slots=True)
+class RetryPolicy:
+    """Static evidence for one Tenacity decorator."""
+
+    # Use the decorator line rather than the function definition.
+    location: SourceLocation
+    # Distinguish an omitted stop from one we cannot interpret.
+    stop_kind: StopKind
+    # Numeric upper bound including the first attempt, when known.
+    max_attempts: int | None
+    # None preserves uncertainty about a custom predicate or stop.
+    can_retry: bool | None
+    # Explain the observed limit or lack of one.
+    evidence: str
 
 
 @dataclass(frozen=True, slots=True)

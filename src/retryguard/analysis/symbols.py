@@ -40,6 +40,8 @@ class SymbolIndex:
     functions: dict[str, FunctionInfo]
     # Local top-level modules can mask a third-party library of the same name.
     local_roots: frozenset[str]
+    # Simple module values must be interpreted in their defining scope.
+    values: dict[str, tuple[ast.expr, Bindings]]
 
     def is_external(self, name: str) -> bool:
         """Return whether the dotted name has no local top-level module."""
@@ -122,6 +124,7 @@ def _index_scope(
     definitions: list[FunctionNode] = []
     calls = []
     direct = set(scope.body)
+    assignments: dict[ast.Name, ast.expr] = {}
 
     def bind(name: str, target: str | None) -> None:
         """Reject conflicting bindings rather than guessing which one is active."""
@@ -153,8 +156,18 @@ def _index_scope(
             definitions.append(node)
         elif isinstance(node, ast.ClassDef):
             bind(node.name, None)
+        elif isinstance(scope, ast.Module) and node in direct:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                if isinstance(node.targets[0], ast.Name):
+                    assignments[node.targets[0]] = node.value
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                if node.value is not None:
+                    assignments[node.target] = node.value
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-            bind(node.id, None)
+            if node in assignments and node.id not in local:
+                bind(node.id, f"{prefix}.{node.id}")
+            else:
+                bind(node.id, None)
         elif isinstance(node, ast.ExceptHandler) and node.name:
             bind(node.name, None)
         elif isinstance(node, ast.MatchAs | ast.MatchStar) and node.name:
@@ -168,6 +181,10 @@ def _index_scope(
     if "*" in local:
         return
     bindings = ChainMap(local, enclosing)
+    for variable, value in assignments.items():
+        qualified = local[variable.id]
+        if qualified is not None:
+            index.values[qualified] = (value, bindings)
     if not isinstance(scope, ast.Module):
         index.functions[prefix] = FunctionInfo(
             prefix,
@@ -189,7 +206,7 @@ def build_index(trees: Mapping[Path, ast.Module], package: str = "") -> SymbolIn
     modules = {path: _module_name(path, package) for path in trees}
     counts = Counter(modules.values())
     roots = frozenset(name.partition(".")[0] for name in modules.values())
-    index = SymbolIndex(modules, {}, roots)
+    index = SymbolIndex(modules, {}, roots, {})
     for path, name in modules.items():
         if counts[name] != 1:
             continue

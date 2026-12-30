@@ -4,8 +4,10 @@ import ast
 import stat
 from pathlib import Path
 
+from .analysis.retry_policy import retry_policies
 from .analysis.symbols import build_index
 from .models import ScanDiagnostic, ScanResult
+from .rules import unbounded_retry
 
 # Prune generated trees before visiting their contents.
 _SKIP_DIRECTORIES = {
@@ -72,4 +74,13 @@ def scan(target: Path) -> ScanResult:
 
     package = target.absolute().name if Path("__init__.py") in trees else ""
     index = build_index(trees, package)
-    return ScanResult(files_scanned=len(index.modules), diagnostics=tuple(diagnostics))
+    findings = set()
+    for function in index.functions.values():
+        for policy in retry_policies(function, index):
+            finding = unbounded_retry.check(policy)
+            if finding is not None:
+                findings.add(finding)
+    ordered = sorted(
+        findings, key=lambda f: (f.location.path.as_posix(), f.location.line, f.rule_id)
+    )
+    return ScanResult(len(index.modules), tuple(ordered), tuple(diagnostics))
