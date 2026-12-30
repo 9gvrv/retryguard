@@ -4,6 +4,7 @@ import ast
 import stat
 from pathlib import Path
 
+from .analysis.symbols import build_index
 from .models import ScanDiagnostic, ScanResult
 
 # Prune generated trees before visiting their contents.
@@ -69,4 +70,6 @@ def scan(target: Path) -> ScanResult:
         except (RecursionError, ValueError) as exc:
             diagnostics.append(ScanDiagnostic(relative, str(exc)))
 
-    return ScanResult(files_scanned=len(trees), diagnostics=tuple(diagnostics))
+    package = target.absolute().name if Path("__init__.py") in trees else ""
+    index = build_index(trees, package)
+    return ScanResult(files_scanned=len(index.modules), diagnostics=tuple(diagnostics))

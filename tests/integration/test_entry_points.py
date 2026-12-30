@@ -57,7 +57,7 @@ def test_scan(command: tuple[str, ...], tmp_path: Path) -> None:
     assert proc.returncode == 0
     assert proc.stderr == ""
     assert proc.stdout == (
-        "Parsing only. Retry rules are not yet available.\n"
+        "Parsing and indexing only. Retry rules are not yet available.\n"
         "Scan complete. Files scanned: 1. Errors: 0. Warnings: 0.\n"
     )
 

@@ -25,12 +25,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="retryguard", description="Check Python retry policies."
     )
     commands = parser.add_subparsers(required=True)
-    scan_parser = commands.add_parser("scan", help="Parse Python source under PATH.")
+    scan_parser = commands.add_parser("scan", help="Index Python source under PATH.")
     scan_parser.add_argument("path", type=Path, metavar="PATH")
     args = parser.parse_args(argv)
 
     result = scan(args.path)
     stream = sys.stderr if result.diagnostics else sys.stdout
-    stream.write("Parsing only. Retry rules are not yet available.\n")
+    stream.write("Parsing and indexing only. Retry rules are not yet available.\n")
     stream.write(format_report(result) + "\n")
     return exit_status(result)
