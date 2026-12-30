@@ -5,7 +5,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from .models import ScanDiagnostic, ScanResult, Severity
+from .analyzer import scan
+from .models import ScanResult, Severity
 from .reporter import format_report
 
 
@@ -24,15 +25,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="retryguard", description="Check Python retry policies."
     )
     commands = parser.add_subparsers(required=True)
-    scan = commands.add_parser("scan", help="Analyze Python source under PATH.")
-    scan.add_argument("path", type=Path, metavar="PATH")
+    scan_parser = commands.add_parser("scan", help="Parse Python source under PATH.")
+    scan_parser.add_argument("path", type=Path, metavar="PATH")
     args = parser.parse_args(argv)
 
-    # Until the analyzer is available, never signal a clean scan.
-    result = ScanResult(
-        files_scanned=0,
-        diagnostics=(ScanDiagnostic(args.path, "Source scanning is unavailable."),),
-    )
+    result = scan(args.path)
     stream = sys.stderr if result.diagnostics else sys.stdout
+    stream.write("Parsing only. Retry rules are not yet available.\n")
     stream.write(format_report(result) + "\n")
     return exit_status(result)

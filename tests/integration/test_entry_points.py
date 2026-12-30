@@ -43,8 +43,31 @@ def test_invalid_invocation(
     assert "usage: retryguard" in proc.stderr
 
 
-def test_scan_unavailable(command: tuple[str, ...], tmp_path: Path) -> None:
-    """A valid invocation must not give false assurance before scanning exists."""
+def test_scan(command: tuple[str, ...], tmp_path: Path) -> None:
+    """A successful parse states the current limits of analysis."""
+    # Arrange
+    (tmp_path / "orders.py").write_text("raise RuntimeError()", encoding="utf-8")
+
+    # Act
+    proc = subprocess.run(
+        [*command, "scan", "."], cwd=tmp_path, text=True, capture_output=True
+    )
+
+    # Assert
+    assert proc.returncode == 0
+    assert proc.stderr == ""
+    assert proc.stdout == (
+        "Parsing only. Retry rules are not yet available.\n"
+        "Scan complete. Files scanned: 1. Errors: 0. Warnings: 0.\n"
+    )
+
+
+def test_incomplete_scan(command: tuple[str, ...], tmp_path: Path) -> None:
+    """Invalid input yields a relative diagnostic and preserves the valid count."""
+    # Arrange
+    (tmp_path / "valid.py").touch()
+    (tmp_path / "broken.py").write_text("\nx =\n", encoding="utf-8")
+
     # Act
     proc = subprocess.run(
         [*command, "scan", "."], cwd=tmp_path, text=True, capture_output=True
@@ -53,7 +76,5 @@ def test_scan_unavailable(command: tuple[str, ...], tmp_path: Path) -> None:
     # Assert
     assert proc.returncode == 2
     assert proc.stdout == ""
-    assert proc.stderr == (
-        ".: scan error: Source scanning is unavailable.\n"
-        "Scan incomplete. Files scanned: 0. Errors: 0. Warnings: 0.\n"
-    )
+    assert "broken.py:2: scan error:" in proc.stderr
+    assert "Scan incomplete. Files scanned: 1." in proc.stderr
