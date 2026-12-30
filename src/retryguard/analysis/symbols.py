@@ -28,6 +28,8 @@ class FunctionInfo:
     bindings: Bindings
     # Calls in nested definitions belong to their own functions.
     calls: tuple[ast.Call, ...]
+    # Calling a generator creates an iterator without executing its body.
+    is_generator: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +125,7 @@ def _index_scope(
     local: dict[str, str | None] = {}
     definitions: list[FunctionNode] = []
     calls = []
+    is_generator = False
     direct = set(scope.body)
     assignments: dict[ast.Name, ast.expr] = {}
 
@@ -176,6 +179,8 @@ def _index_scope(
             bind(node.rest, None)
         elif isinstance(node, ast.Call):
             calls.append(node)
+        elif isinstance(node, ast.Yield | ast.YieldFrom):
+            is_generator = True
 
     # A wildcard import can replace any visible name.
     if "*" in local:
@@ -193,6 +198,7 @@ def _index_scope(
             enclosing,
             bindings,
             tuple(sorted(calls, key=lambda call: (call.lineno, call.col_offset))),
+            is_generator,
         )
 
     for child in definitions:

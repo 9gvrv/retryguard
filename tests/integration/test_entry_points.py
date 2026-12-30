@@ -101,3 +101,30 @@ def test_unbounded_retry(command: tuple[str, ...], tmp_path: Path) -> None:
         "  Fix: Set stop_after_attempt(n) or stop_after_delay(seconds).\n"
         "Scan complete. Files scanned: 1. Errors: 1. Warnings: 0.\n"
     )
+
+
+def test_nested_retry(command: tuple[str, ...], tmp_path: Path) -> None:
+    """RET002 fails CI at the outer call site with the supported product."""
+    # Arrange
+    (tmp_path / "jobs.py").write_text(
+        "from tenacity import retry, stop_after_attempt\n"
+        "@retry(stop=stop_after_attempt(3))\ndef run(): send()\n"
+        "@retry(stop=stop_after_attempt(4))\ndef send(): raise TimeoutError\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    proc = subprocess.run(
+        [*command, "scan", "."], cwd=tmp_path, text=True, capture_output=True
+    )
+
+    # Assert
+    assert proc.returncode == 1
+    assert proc.stderr == ""
+    assert proc.stdout == (
+        "jobs.py:3: error RET002 Nested retry amplification\n"
+        "  Evidence: jobs.run → jobs.send. The outer policy retries inner failures. "
+        "Up to 3 × 4 = 12 inner attempts.\n"
+        "  Fix: Keep retry ownership at one layer.\n"
+        "Scan complete. Files scanned: 1. Errors: 1. Warnings: 0.\n"
+    )

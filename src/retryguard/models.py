@@ -45,6 +45,8 @@ class RetryPolicy:
     can_retry: bool | None
     # Explain the observed limit or lack of one.
     evidence: str
+    # A callback may convert exhausted retries into a normal return value.
+    raises_on_exhaustion: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

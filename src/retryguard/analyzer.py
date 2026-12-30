@@ -4,10 +4,11 @@ import ast
 import stat
 from pathlib import Path
 
+from .analysis.call_graph import build_call_graph
 from .analysis.retry_policy import retry_policies
 from .analysis.symbols import build_index
 from .models import ScanDiagnostic, ScanResult
-from .rules import unbounded_retry
+from .rules import nested_retry, unbounded_retry
 
 # Prune generated trees before visiting their contents.
 _SKIP_DIRECTORIES = {
@@ -75,11 +76,22 @@ def scan(target: Path) -> ScanResult:
     package = target.absolute().name if Path("__init__.py") in trees else ""
     index = build_index(trees, package)
     findings = set()
-    for function in index.functions.values():
+    policies = {}
+    boundaries = set()
+    for name, function in index.functions.items():
+        # Unrecognized wrappers can alter exception propagation.
+        if function.node.decorator_list:
+            boundaries.add(name)
         for policy in retry_policies(function, index):
+            if len(function.node.decorator_list) == 1:
+                policies[name] = policy
             finding = unbounded_retry.check(policy)
             if finding is not None:
                 findings.add(finding)
+    if len(policies) > 1:
+        findings.update(
+            nested_retry.check(build_call_graph(index), policies, boundaries)
+        )
     ordered = sorted(
         findings, key=lambda f: (f.location.path.as_posix(), f.location.line, f.rule_id)
     )

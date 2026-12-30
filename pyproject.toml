@@ -25,6 +25,8 @@ extend-exclude = [".agents", "examples"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "RUF"]
+# RET002 displays attempt counts as a multiplication.
+allowed-confusables = ["×"]
 
 [tool.mypy]
 exclude = ["^examples/"]

@@ -115,4 +115,12 @@ def retry_policies(function: FunctionInfo, index: SymbolIndex) -> Iterator[Retry
         if "wait" in options and kind == StopKind.UNBOUNDED:
             evidence += " A wait only controls the delay between attempts."
         repeat = _can_retry(options.get("retry"), bindings, kind, limit)
-        yield RetryPolicy(location, kind, limit, repeat, evidence)
+        # Both RetryError and reraise=True reach an outer default predicate.
+        raises = None
+        if kind == StopKind.UNBOUNDED:
+            raises = False
+        elif kind != StopKind.UNKNOWN and not (
+            {"retry_error_callback", "retry_error_cls"} & options.keys()
+        ):
+            raises = True
+        yield RetryPolicy(location, kind, limit, repeat, evidence, raises)

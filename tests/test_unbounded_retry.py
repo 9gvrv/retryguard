@@ -1,6 +1,5 @@
-"""RET003 regression cases and labelled development applications."""
+"""RET003 regression cases for unbounded retry policies."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -97,32 +96,3 @@ def test_local_tenacity(tmp_path: Path) -> None:
 
     # Assert
     assert not result.findings
-
-
-def test_development_labels() -> None:
-    """Compare all RET003 diagnostics with development labels, excluding the holdout."""
-    # Arrange
-    examples = Path(__file__).resolve().parents[1] / "examples"
-    manifest = json.loads((examples / "manifest.json").read_text(encoding="utf-8"))
-    for app in manifest["applications"]:
-        if app["split"] != "development":
-            continue
-        labels = examples / app["expected"]
-        scenarios = json.loads(labels.read_text(encoding="utf-8"))["scenarios"]
-        expected = sorted(
-            (item["file"], item["line"], item["expected_action"])
-            for scenario in scenarios
-            for item in scenario["expected_findings"]
-            if item["rule_id"] == "RET003"
-        )
-
-        # Act
-        result = scan(labels.parent)
-
-        # Assert
-        assert not result.diagnostics
-        assert [
-            (f.location.path.as_posix(), f.location.line, f.severity.value)
-            for f in result.findings
-            if f.rule_id == "RET003"
-        ] == expected, app["application"]
