@@ -1,0 +1,9 @@
+version: 1
+environment:
+  packages: [python-3.13]
+checks:
+  retryguard:
+    # Test the scanner in this PR, excluding the deliberately unsafe examples.
+    vars:
+      PYTHONPATH: src
+    cmd: [python3, -B, -P, -S, -m, retryguard, scan, src/retryguard]
