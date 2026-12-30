@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "conventions-python": {
+      "commit": "cb3329ca25f1a9170fb7897c8d66d8457556ca81",
+      "computedHash": "8896684aac597c311fc9790886cafa7f419faa9eeed4b18cb5582ee9baebfa21",
+      "skillPath": ".agents/skills/conventions-python/SKILL.md",
+      "source": "Integralist/agent-skills",
+      "sourceType": "github"
+    },
+    "pytest": {
+      "commit": "2572f4dd6fdb2b67fd467b87606e4786e8eb82bf",
+      "computedHash": "6a51ca0bbc8fc7626cedee44a502a0a192be2c91501c773292bdfaf41ceca477",
+      "skillPath": "skills/pytest/SKILL.md",
+      "source": "imankulov/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
