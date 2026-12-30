@@ -224,3 +224,6 @@ __marimo__/
 
 
 chainctl
+
+# Local implementation plan
+/plan.md
