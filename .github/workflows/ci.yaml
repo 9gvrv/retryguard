@@ -1,0 +1,59 @@
+name: Python CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: pytest (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.5"
+          python-version: ${{ matrix.python }}
+      - name: Install chainctl for offline configuration tests
+        uses: chainguard-dev/setup-chainctl@eaf388e6e5d2d36c675cb22ef90889953820d069
+        with:
+          version: "0.2.438"
+      - run: uv run --locked pytest
+
+  quality:
+    name: ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [Ruff, mypy]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+      - if: matrix.tool == 'Ruff'
+        run: uv run --locked ruff check .
+      - if: matrix.tool == 'Ruff'
+        run: uv run --locked ruff format --check .
+      - if: matrix.tool == 'mypy'
+        run: uv run --locked mypy .
